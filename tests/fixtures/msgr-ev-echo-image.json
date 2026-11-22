@@ -1,0 +1,23 @@
+{
+  "sender":{
+    "id":"<PAGE_ID>"
+  },
+  "recipient":{
+    "id":"<PSID>"
+  },
+  "timestamp":1458696618268,
+  "message":{
+    "is_echo":true,
+    "app_id":1517776481860111,
+    "metadata": "<DEVELOPER_DEFINED_METADATA_STRING>",
+    "mid":"mid.1458696618141:b4ef9d19ec21086067",
+    "attachments":[
+      {
+        "type":"image",
+        "payload":{
+          "url":"<IMAGE_URL>"
+        }
+      }
+    ]
+  }
+}

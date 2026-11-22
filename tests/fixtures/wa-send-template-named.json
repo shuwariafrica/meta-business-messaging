@@ -1,0 +1,29 @@
+{
+"messaging_product": "whatsapp",
+"recipient_type": "individual",
+"to": "+16505551234",
+"type": "template",
+"template": {
+  "name": "order_confirmation",
+  "language": {
+    "code": "en_US"
+  },
+  "components": [
+    {
+      "type": "body",
+      "parameters": [
+        {
+          "type": "text",
+          "parameter_name": "first_name",
+          "text": "Jessica"
+        },
+        {
+          "type": "text",
+          "parameter_name": "order_number",
+          "text": "SKBUP2-4CPIG9"
+        }
+      ]
+    }
+  ]
+}
+}

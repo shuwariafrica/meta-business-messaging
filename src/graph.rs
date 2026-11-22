@@ -1,6 +1,5 @@
 //! Meta's Graph API answers, which every channel's sends share: a refusal with its codes, and what
 //! a code means.
-#![expect(dead_code, reason = "the sends that use these come with the next commit")]
 
 use std::fmt;
 

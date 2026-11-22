@@ -1,132 +1,313 @@
-//! [Instagram messaging webhooks](https://developers.facebook.com/documentation/instagram-platform/webhooks/examples) under either login: `{"object": "instagram",
-//! "entry": [{"id", "time", "messaging": [{"sender", "recipient", "timestamp", <the event>}]}]}`.
-//! A message the account sent has `is_echo`. One the user deleted has `is_deleted`, and Meta's terms
-//! oblige the app to delete it on that word.
+//! An Instagram professional account, under Instagram Login or through its Facebook Page: the
+//! events [`read::<Instagram>`](crate::read()) gives of a
+//! [webhook body](https://developers.facebook.com/documentation/instagram-platform/webhooks/examples),
+//! and in [`send`] its sends, which are the Send API's.
+//!
+//! Meta's examples under Instagram Login show the body as an array of envelopes and through a Page
+//! as one envelope; the reader takes either, by the body's first character. An event's leaf types
+//! are Messenger's, refined by this channel.
 
 use serde::Deserialize;
+use serde_json::value::RawValue;
 
-pub use crate::messenger::{Party, Referral};
+use crate::channel::{Instagram, MessageId};
+use crate::messenger::{self, Attachment, Edit, Party, Postback, Reaction, Referral, WireMessage};
+use crate::read::{Fault, Scope, Timestamp, Unread};
 
-/// One webhook envelope; see [`parse`] for the body.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct Envelope {
-    pub object: String,
-    pub entry: Vec<Entry>,
+/// The account's sends: the Send API's bodies, refined to Instagram.
+pub mod send {
+    use crate::channel::Instagram;
+
+    pub use crate::messenger::send::{Attachment, Body, Message, QuickReply, Recipient, SenderAction, Source};
+
+    /// A send from the account.
+    pub type Request = crate::messenger::send::Request<Instagram>;
+
+    /// What the account shows her: typing, seen, or its reaction to her message.
+    pub type Action = crate::messenger::send::Action<Instagram>;
+
+    /// Meta's acceptance of a send from the account.
+    pub type Accepted = crate::messenger::send::Accepted<Instagram>;
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct Entry {
-    pub id: String,
-    pub time: i64,
-    #[serde(default)]
-    pub messaging: Vec<Messaging>,
+pub use send::{Accepted, Action, Recipient, Request};
+
+/// One event of an Instagram account.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct Event {
+    /// The account's id: the entry's `id`.
+    pub account: String,
+    /// Whether the event came on `standby`, another app owning the thread.
+    pub standby: bool,
+    /// Who acted, where the event names one.
+    pub sender: Option<Party>,
+    /// Who the event is to, where the event names one.
+    pub recipient: Option<Party>,
+    /// When Meta says it happened.
+    pub timestamp: Option<Timestamp>,
+    /// What happened.
+    pub kind: Kind,
 }
 
-/// One event. `timestamp` is in milliseconds, and one of the optional fields names the event.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct Messaging {
-    pub sender: Party,
-    pub recipient: Party,
-    pub timestamp: i64,
-    #[serde(default)]
-    pub message: Option<Message>,
-    #[serde(default)]
-    pub read: Option<Read>,
-    #[serde(default)]
-    pub message_edit: Option<MessageEdit>,
+impl Event {
+    /// The chat the event is in, as the recipient a send into it names: the person's, by her
+    /// Instagram-scoped id, who is an echo's recipient and every other message event's sender; for a
+    /// comment, its author's, by the comment ([`Recipient::Comment`]). None where the event names no
+    /// person by an id.
+    #[must_use]
+    pub fn chat(&self) -> Option<Recipient> {
+        let person = match &self.kind {
+            Kind::Comment(comment) => return Some(Recipient::Comment(comment.id.clone())),
+            Kind::Echo(_) => self.recipient.as_ref(),
+            _ => self.sender.as_ref(),
+        };
+        person?.recipient()
+    }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+/// What an Instagram event says.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub enum Kind {
+    /// A person's message.
+    Message(Message),
+    /// The account's own message, echoed.
+    Echo(Message),
+    /// She deleted a message; Meta's terms oblige the app to delete it too.
+    Deleted(MessageId<Instagram>),
+    /// She sent media the platform cannot convey.
+    Unsupported(MessageId<Instagram>),
+    /// She saw the message.
+    Seen(MessageId<Instagram>),
+    /// She edited a message.
+    Edit(Edit<Instagram>),
+    /// She reacted to a message, or took her reaction back.
+    Reaction(Reaction<Instagram>),
+    /// She pressed a postback button or an ice breaker.
+    Postback(Postback<Instagram>),
+    /// She came to an existing thread from a link or an ad.
+    Referral(Referral),
+    /// A Meta application handed the conversation to this app.
+    Handoff(messenger::Handoff),
+    /// Someone commented on the account's media: the comment a private reply names.
+    Comment(Comment),
+}
+
+/// A person's message to an Instagram account.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Message {
-    pub mid: String,
-    #[serde(default)]
+    /// Its `mid`.
+    pub id: MessageId<Instagram>,
+    /// Her words.
     pub text: Option<String>,
-    #[serde(default)]
-    pub is_echo: Option<bool>,
-    /// On an echo, the sending app, where the echo names one as Messenger's does.
-    #[serde(default)]
-    pub app_id: Option<serde_json::Value>,
-    #[serde(default)]
-    pub is_deleted: Option<bool>,
-    #[serde(default)]
-    pub is_unsupported: Option<bool>,
-    #[serde(default)]
-    pub reply_to: Option<serde_json::Value>,
-    #[serde(default)]
+    /// The payload of the quick reply she tapped.
+    pub quick_reply: Option<String>,
+    /// What she answered: a message, or a story of the account's.
+    pub reply_to: Option<ReplyTo>,
+    /// What she attached.
     pub attachments: Vec<Attachment>,
-    /// The Click-to-Direct ad the person clicked, on their first message after it.
-    #[serde(default)]
+    /// The ad she came from, on her first message after it.
     pub referral: Option<Referral>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct Attachment {
-    #[serde(rename = "type")]
-    pub kind: String,
-    #[serde(default)]
-    pub payload: Option<serde_json::Value>,
+/// What a message answers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ReplyTo {
+    /// A message, inline.
+    Message(MessageId<Instagram>),
+    /// A story of the account's.
+    Story {
+        /// The story's id.
+        id: Option<String>,
+        /// Where it is.
+        url: Option<String>,
+    },
 }
 
-/// A `messaging_seen` event.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct Read {
-    pub mid: String,
+/// A comment on the account's media.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Comment {
+    /// The comment's id: [`send::Recipient::Comment`] replies to its author privately.
+    pub id: String,
+    /// Its author.
+    pub from: Party,
+    /// The author's username.
+    pub username: Option<String>,
+    /// Its words.
+    pub text: Option<String>,
+    /// The media commented on.
+    pub media_id: Option<String>,
+    /// The comment it answers, where it answers one.
+    pub parent_id: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-pub struct MessageEdit {
-    pub mid: String,
-    pub text: String,
-    pub num_edit: i64,
-}
-
-/// Reads a webhook body: Instagram Login sends an array of envelopes, a Page's route sends one.
-///
-/// # Errors
-/// `serde_json`'s, where the body is neither.
-pub fn parse(body: &[u8]) -> Result<Vec<Envelope>, serde_json::Error> {
-    match serde_json::from_slice::<Vec<Envelope>>(body) {
-        Ok(many) => Ok(many),
-        Err(_) => serde_json::from_slice::<Envelope>(body).map(|one| vec![one]),
+pub(crate) fn read(body: &[u8]) -> Vec<Result<Event, Unread>> {
+    let first = body.iter().find(|b| !b.is_ascii_whitespace());
+    let envelopes: Vec<Box<RawValue>> = match first {
+        Some(b'[') => match serde_json::from_slice::<Vec<Box<RawValue>>>(body) {
+            Ok(all) => all,
+            Err(e) => return vec![Err(Unread::body(body, fault(&e)))],
+        },
+        Some(b'{') => match serde_json::from_slice::<Box<RawValue>>(body) {
+            Ok(one) => vec![one],
+            Err(e) => return vec![Err(Unread::body(body, fault(&e)))],
+        },
+        _ => {
+            let fault = match serde_json::from_slice::<serde::de::IgnoredAny>(body) {
+                Ok(_) => Fault::Shape("a body that is neither an object nor an array".into()),
+                Err(_) => Fault::NotJson,
+            };
+            return vec![Err(Unread::body(body, fault))];
+        }
+    };
+    let mut out = Vec::new();
+    for envelope in &envelopes {
+        let parsed = match serde_json::from_str::<messenger::WireBody<'_>>(envelope.get()) {
+            Ok(parsed) => parsed,
+            Err(e) => {
+                out.push(Err(Unread::new(Scope::Envelope, None, envelope, fault(&e))));
+                continue;
+            }
+        };
+        if parsed.object != "instagram" {
+            out.push(Err(Unread::new(Scope::Envelope, None, envelope, Fault::Object(parsed.object))));
+            continue;
+        }
+        messenger::entries(
+            &parsed.entry,
+            &mut out,
+            &|account, standby, raw, out| {
+                out.push(event(account, standby, raw.get()).map_err(|fault| Unread::new(Scope::Event, Some(account), raw, fault)));
+            },
+            &|account, raw, out| out.push(change(account, raw.get()).map_err(|fault| Unread::new(Scope::Change, Some(account), raw, fault))),
+        );
     }
+    out
 }
 
-#[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)] // A test asserts; a failed expectation is the finding.
-mod tests {
-    use super::*;
+fn fault(e: &serde_json::Error) -> Fault {
+    if e.is_syntax() || e.is_eof() { Fault::NotJson } else { Fault::Shape(e.to_string()) }
+}
 
-    // Meta's messaging envelope (https://developers.facebook.com/documentation/instagram-platform/webhooks/examples), with a message.
-    const RECEIVED: &str = r#"[{"object":"instagram","entry":[{"id":"17841400000000000","time":1739321024000,"messaging":[{"sender":{"id":"1234567890123456"},"recipient":{"id":"17841400000000000"},"timestamp":1739321024000,"message":{"mid":"aWdfZAG1faXRlbToxOklHTWVzc2FnZAUlEOjE3ODQxNDAwMDAwMDAwMDA6MzQ1NjcyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMg","text":"Do you have it in blue?"}}]}]}]"#;
+fn event(account: &str, standby: bool, text: &str) -> Result<Event, Fault> {
+    let wire: messenger::WireEvent = serde_json::from_str(text).map_err(messenger::shape)?;
+    let members = messenger::members(text)?;
+    crate::read::one_kind(&members, &["message", "read", "message_edit", "reaction", "postback", "referral"])?;
+    let of = |name: &str| members.get(name).map(|raw| raw.get());
+    let kind = if let Some(m) = of("message") {
+        message(m)?
+    } else if let Some(r) = of("read") {
+        #[derive(Deserialize)]
+        struct Wire {
+            mid: MessageId<Instagram>,
+        }
+        Kind::Seen(serde_json::from_str::<Wire>(r).map_err(messenger::shape)?.mid)
+    } else if let Some(e) = of("message_edit") {
+        Kind::Edit(serde_json::from_str::<messenger::WireEdit<Instagram>>(e).map_err(messenger::shape)?.read())
+    } else if let Some(r) = of("reaction") {
+        Kind::Reaction(serde_json::from_str::<messenger::WireReaction<Instagram>>(r).map_err(messenger::shape)?.read())
+    } else if let Some(p) = of("postback") {
+        Kind::Postback(serde_json::from_str::<messenger::WirePostback<Instagram>>(p).map_err(messenger::shape)?.read())
+    } else if let Some(r) = of("referral") {
+        Kind::Referral(serde_json::from_str(r).map_err(messenger::shape)?)
+    } else {
+        return Err(messenger::unknown(&members));
+    };
+    Ok(Event { account: account.to_owned(), standby, sender: wire.sender, recipient: Some(wire.recipient), timestamp: wire.timestamp, kind })
+}
 
-    #[test]
-    fn metas_envelope_parses_as_an_array_or_alone_and_an_echo_a_deletion_and_a_seen_each_land() {
-        let many = parse(RECEIVED.as_bytes()).unwrap();
-        let m = &many[0].entry[0].messaging[0];
-        assert_eq!((m.sender.id.as_str(), m.message.as_ref().unwrap().text.as_deref()), ("1234567890123456", Some("Do you have it in blue?")));
-        let one = parse(RECEIVED.trim_start_matches('[').trim_end_matches(']').as_bytes()).unwrap();
-        assert_eq!(one, many);
-        let echo = RECEIVED.replace("\"text\":\"Do you have it in blue?\"", "\"text\":\"Yes\",\"is_echo\":true");
-        assert_eq!(parse(echo.as_bytes()).unwrap()[0].entry[0].messaging[0].message.as_ref().unwrap().is_echo, Some(true));
-        let deleted = RECEIVED.replace("\"text\":\"Do you have it in blue?\"", "\"is_deleted\":true");
-        assert_eq!(parse(deleted.as_bytes()).unwrap()[0].entry[0].messaging[0].message.as_ref().unwrap().is_deleted, Some(true));
-        let seen = r#"{"object":"instagram","entry":[{"id":"1","time":1,"messaging":[{"sender":{"id":"u"},"recipient":{"id":"a"},"timestamp":2,"read":{"mid":"m_1"}}]}]}"#;
-        assert_eq!(parse(seen.as_bytes()).unwrap()[0].entry[0].messaging[0].read.as_ref().unwrap().mid, "m_1");
-        assert!(parse(b"{}").is_err());
+fn message(text: &str) -> Result<Kind, Fault> {
+    #[derive(Deserialize)]
+    struct Extra {
+        #[serde(default)]
+        is_deleted: bool,
+        #[serde(default)]
+        is_unsupported: bool,
+        reply_to: Option<WireReplyTo>,
     }
+    #[derive(Deserialize)]
+    struct WireReplyTo {
+        mid: Option<MessageId<Instagram>>,
+        story: Option<WireStory>,
+    }
+    #[derive(Deserialize)]
+    struct WireStory {
+        id: Option<String>,
+        url: Option<String>,
+    }
+    if let Some(handoff) = messenger::handoff(text)? {
+        return Ok(Kind::Handoff(handoff));
+    }
+    let wire: WireMessage = serde_json::from_str(text).map_err(messenger::shape)?;
+    let extra: Extra = serde_json::from_str(text).map_err(messenger::shape)?;
+    let id = MessageId::new(wire.mid);
+    if extra.is_deleted {
+        return Ok(Kind::Deleted(id));
+    }
+    if extra.is_unsupported {
+        return Ok(Kind::Unsupported(id));
+    }
+    let reply_to = extra.reply_to.and_then(|r| match (r.mid, r.story) {
+        (Some(mid), _) => Some(ReplyTo::Message(mid)),
+        (None, Some(story)) => Some(ReplyTo::Story { id: story.id, url: story.url }),
+        (None, None) => None,
+    });
+    let message = Message {
+        id,
+        text: wire.text,
+        quick_reply: wire.quick_reply.and_then(|q| q.payload),
+        reply_to,
+        attachments: wire.attachments.into_iter().map(messenger::WireAttachment::read).collect::<Result<_, _>>()?,
+        referral: wire.referral,
+    };
+    Ok(if wire.is_echo { Kind::Echo(message) } else { Kind::Message(message) })
+}
 
-    // Instagram's Click-to-Direct referral as Meta's examples list it. Unified Login's payloads take the Facebook Login
-    // format and its message ids another form than Instagram Login's (the migration guide,
-    // https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/migration-guide),
-    // so a message id is read as the platform's own identifier, never decoded: here Messenger's example id.
-    // https://developers.facebook.com/documentation/instagram-platform/webhooks/examples
-    #[test]
-    fn a_message_after_an_ad_names_the_ad_and_a_unified_login_message_id_reads_as_any_other() {
-        let unified = r#"{"object":"instagram","entry":[{"id":"17841400000000000","time":1739321024000,"messaging":[{"sender":{"id":"1234567890123456"},"recipient":{"id":"17841400000000000"},"timestamp":1739321024000,"message":{"mid":"mid.1457764197618:41d102a3e1ae206a38","text":"Is it in blue?","referral":{"ref":"spring","ad_id":"120226305854810726","source":"ADS","type":"OPEN_THREAD","ads_context_data":{"ad_title":"Spring kangas"}}}}]}]}"#;
-        let message = parse(unified.as_bytes()).unwrap()[0].entry[0].messaging[0].message.clone().unwrap();
-        assert_eq!(message.mid, "mid.1457764197618:41d102a3e1ae206a38");
-        let referral = message.referral.unwrap();
-        assert!(referral.is_ad());
-        assert_eq!((referral.reference.as_deref(), referral.ad_id.as_deref()), (Some("spring"), Some("120226305854810726")));
+fn change(account: &str, text: &str) -> Result<Event, Fault> {
+    #[derive(Deserialize)]
+    struct Wire<'a> {
+        field: String,
+        #[serde(borrow)]
+        value: &'a RawValue,
+    }
+    #[derive(Deserialize)]
+    struct WireComment {
+        #[serde(alias = "comment_id")]
+        id: String,
+        from: WireFrom,
+        text: Option<String>,
+        media: Option<WireMedia>,
+        parent_id: Option<String>,
+    }
+    #[derive(Deserialize)]
+    struct WireFrom {
+        id: String,
+        username: Option<String>,
+    }
+    #[derive(Deserialize)]
+    struct WireMedia {
+        id: Option<String>,
+    }
+    let wire: Wire<'_> = serde_json::from_str(text).map_err(messenger::shape)?;
+    if wire.field != "comments" {
+        return Err(Fault::Kind(format!("change on the `{}` field", wire.field)));
+    }
+    let c: WireComment = serde_json::from_str(wire.value.get()).map_err(messenger::shape)?;
+    let comment =
+        Comment { id: c.id, from: Party::Id(c.from.id), username: c.from.username, text: c.text, media_id: c.media.and_then(|m| m.id), parent_id: c.parent_id };
+    Ok(Event { account: account.to_owned(), standby: false, sender: None, recipient: None, timestamp: None, kind: Kind::Comment(comment) })
+}
+
+impl crate::Channel for Instagram {
+    type Event = Event;
+}
+
+impl crate::channel::sealed::Sealed for Instagram {
+    fn read(body: &crate::Proven<'_>) -> Vec<Result<Event, Unread>> {
+        read(body.as_bytes())
     }
 }

@@ -1,0 +1,11 @@
+{
+  "messaging_product": "whatsapp",
+  "recipient_type": "individual",
+  "to": "+16505551234",
+  "type": "document",
+  "document": {
+    "id": "1376223850470843",
+    "filename": "order_abc123.pdf",
+    "caption": "Your order confirmation (PDF)"
+  }
+}

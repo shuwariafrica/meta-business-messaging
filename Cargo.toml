@@ -27,6 +27,7 @@ unreachable_pub = "deny"
 unsafe_op_in_unsafe_fn = "deny"
 elided_lifetimes_in_paths = "deny"
 trivial_casts = "deny"
+missing_docs = "deny"
 
 [lints.clippy]
 all = { level = "deny", priority = -1 }
@@ -52,3 +53,8 @@ debug = "line-tables-only"
 # Dependencies are built once and cached, and the tests' time is in hashing, signing and serialisation that are dependencies' code.
 [profile.dev.package."*"]
 opt-level = 3
+
+# A program of its own, which reports what reading costs an event and fails over its bound.
+[[bench]]
+name = "read_cost"
+harness = false

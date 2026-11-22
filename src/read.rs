@@ -1,6 +1,5 @@
 //! What every channel's reader shares: the part of a proven body it could not read, kept whole,
 //! and the values Meta writes the same way on every channel.
-#![expect(dead_code, reason = "the channel readers that use these come with the next commit")]
 
 use std::fmt;
 use std::time::{Duration, SystemTime};

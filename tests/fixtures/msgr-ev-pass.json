@@ -1,0 +1,15 @@
+{
+  "sender": {
+    "id": "<PSID>"
+  },
+  "recipient": {
+    "id": "<PAGE_ID>"
+  },
+  "timestamp": 1458692752478,
+  "pass_thread_control": {
+    "thread_control_metadata": {
+      "text": "<BUSINESS_ADMIN_TEXT>",
+      "handoff_reason": "purchase_intent"
+    }
+  }
+}

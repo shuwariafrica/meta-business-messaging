@@ -1,6 +1,5 @@
 //! Meta's closed word sets as enums: each word Meta documents is a variant, and a word newer than
 //! this crate reads as `Other` with the word kept, so no event is refused over it.
-#![expect(unused_macros, unused_imports, reason = "the channel modules that use it come with the next commit")]
 
 /// An enum over a set of Meta's words, read from and written as the word.
 macro_rules! words {

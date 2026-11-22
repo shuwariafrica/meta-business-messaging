@@ -1,0 +1,10 @@
+{
+  "messaging_product": "whatsapp",
+  "recipient_type": "individual",
+  "to": "<WHATSAPP_USER_PHONE_NUMBER>",
+  "type": "reaction",
+  "reaction": {
+    "message_id": "<WHATSAPP_MESSAGE_ID>",
+    "emoji": "<EMOJI>"
+  }
+}

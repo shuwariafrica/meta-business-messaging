@@ -1,0 +1,29 @@
+{
+  "object": "page",
+  "entry": [
+    {
+      "id": "<PAGE_ID>",
+      "time": 1697643211842,
+      "messaging": [
+        {
+          "sender": {
+            "id": "<PSID>"
+          },
+          "recipient": {
+            "id": "<PAGE_ID>"
+          },
+          "timestamp": 1697643027400,
+          "message": {
+            "mid": "m_3vs...",
+            "text": "find flights from SFO to LAX next Thursday",
+            "commands": [
+              {
+                "name": "flights"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
