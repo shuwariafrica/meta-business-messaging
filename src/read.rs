@@ -140,7 +140,21 @@ pub(crate) fn seconds_as_text<'de, D: Deserializer<'de>>(d: D) -> Result<Timesta
     seconds.checked_mul(1000).and_then(Timestamp::from_unix_millis).ok_or_else(|| de::Error::custom("a timestamp past the year 9999"))
 }
 
-/// WhatsApp's `user_preferences` form: Unix seconds as a number.
+/// WhatsApp's `user_preferences` form: Unix seconds as a number, none where they are none an instant holds.
+pub(crate) fn seconds_or_none<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Timestamp>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Wire {
+        Seconds(u64),
+        Other(de::IgnoredAny),
+    }
+    Ok(match Wire::deserialize(d)? {
+        Wire::Seconds(seconds) => seconds.checked_mul(1000).and_then(Timestamp::from_unix_millis),
+        Wire::Other(_) => None,
+    })
+}
+
+/// Unix seconds as a number.
 pub(crate) fn seconds_as_number<'de, D: Deserializer<'de>>(d: D) -> Result<Timestamp, D::Error> {
     let seconds = u64::deserialize(d)?;
     seconds.checked_mul(1000).and_then(Timestamp::from_unix_millis).ok_or_else(|| de::Error::custom("a timestamp past the year 9999"))

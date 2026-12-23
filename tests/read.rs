@@ -82,6 +82,10 @@ fn every_whatsapp_example_of_meta_reads_as_its_kind() {
     let system = message("wa-in-system");
     let Content::System(change) = &system.content else { panic!() };
     assert_eq!((change.kind.as_str(), change.wa_id.as_deref()), ("user_changed_number", Some("12195555358")));
+    let changed = message("wa-in-system-id");
+    let Content::System(change) = &changed.content else { panic!() };
+    assert_eq!((change.kind.as_str(), change.user_id.as_deref()), ("user_changed_user_id", Some("US.13491208655302741918")));
+    assert_eq!((changed.sender.number(), changed.sender.user_id()), (None, Some("US.10230984751029384756")), "she is known by the id she had");
     let Content::Edit(edit) = message("wa-in-edit").content else { panic!() };
     assert_ne!(edit.original.as_str(), "");
     let Content::Revoke(original) = message("wa-in-revoke").content else { panic!() };
@@ -100,6 +104,14 @@ fn every_whatsapp_example_of_meta_reads_as_its_kind() {
     assert_eq!((echo.to.number(), echo.to.user_id()), (Some("16505551234"), None));
     let whatsapp::Kind::Preference(preference) = one_wa("wa-in-preference").kind else { panic!() };
     assert_eq!((preference.marketing.clone(), preference.user.user_id()), (whatsapp::Marketing::Resume, Some("US.13491208655302741918")));
+    assert_eq!(preference.timestamp.map(meta_business_messaging::Timestamp::unix_seconds), Some(1_731_705_721));
+    for stated in ["9223372036854775807", "-1", "\"soon\""] {
+        let whatsapp::Kind::Preference(kept) = only(wa(&fixture("wa-in-preference").replace("1731705721", stated))).into_iter().next().unwrap().unwrap().kind
+        else {
+            panic!()
+        };
+        assert_eq!((kept.marketing, kept.timestamp), (whatsapp::Marketing::Resume, None), "{stated}: her choice stands whatever its hour");
+    }
 }
 
 // A message the business sent from the app names its recipient by the ids
@@ -161,6 +173,18 @@ fn a_change_on_a_field_the_crate_does_not_read_is_kept_and_the_change_beside_it_
     assert_eq!(unread.scope, Scope::Change);
     assert!(matches!(&unread.fault, Fault::Kind(k) if k.contains("account_update")));
     assert!(read[1].is_ok());
+}
+
+#[test]
+fn a_part_with_no_event_this_crate_knows_comes_back_unread_and_never_as_nothing() {
+    let empty = r#"{"object":"whatsapp_business_account","entry":[{"id":"1","changes":[{"field":"messages","value":{"metadata":{"display_phone_number":"2","phone_number_id":"3"},"calls":[{}]}}]}]}"#;
+    let [Err(change)] = only(wa(empty)) else { panic!() };
+    assert!(matches!((&change.scope, &change.fault, change.asset.as_deref()), (Scope::Change, Fault::Kind(_), Some("1"))), "{change:?}");
+    let [Err(entry)] = only(wa(r#"{"object":"whatsapp_business_account","entry":[{"id":"1","changes":[]}]}"#)) else { panic!() };
+    assert!(matches!((&entry.scope, entry.asset.as_deref()), (Scope::Entry, Some("1"))), "{entry:?}");
+    let body = Proven::new_unchecked(br#"{"object":"page","entry":[{"id":"9","time":1,"hop_context":[{}]}]}"#);
+    let [Err(entry)] = only(read::<Messenger>(&body)) else { panic!() };
+    assert!(matches!((&entry.scope, entry.asset.as_deref()), (Scope::Entry, Some("9"))), "{entry:?}");
 }
 
 #[test]
@@ -243,7 +267,7 @@ fn instagram_reads_an_array_of_envelopes_or_one_and_says_which_part_failed() {
         let [Ok(event)] = only(read::<Instagram>(&Proven::new_unchecked(body.as_bytes()))) else { panic!("{body}") };
         assert!(matches!(event.kind, instagram::Kind::Handoff(_)));
     }
-    let deleted = r#"[{"object":"instagram","entry":[{"id":"1","time":1,"messaging":[{"sender":{"id":"u"},"recipient":{"id":"a"},"timestamp":2,"message":{"mid":"m_1","is_deleted":true}}]},{"id":"1","time":1}]}]"#;
+    let deleted = r#"[{"object":"instagram","entry":[{"id":"1","time":1,"messaging":[{"sender":{"id":"u"},"recipient":{"id":"a"},"timestamp":2,"message":{"mid":"m_1","is_deleted":true}}]}]}]"#;
     let [Ok(event)] = only(read::<Instagram>(&Proven::new_unchecked(deleted.as_bytes()))) else { panic!() };
     assert_eq!(event.kind, instagram::Kind::Deleted(MessageId::new("m_1")));
     // A malformed envelope in an array is reported as that envelope's fault, not as the body's other form's.
@@ -380,7 +404,13 @@ fn an_answer_on_a_page_or_an_account_goes_to_the_events_chat() {
     let hers = account(r#"{"sender":{"id":"u"},"recipient":{"id":"a"},"timestamp":2,"message":{"mid":"m_1","text":"hi"}}"#);
     assert_eq!(hers.chat(), Some(instagram::Recipient::Id("u".into())));
     let echoed = account(r#"{"sender":{"id":"a"},"recipient":{"id":"u"},"timestamp":2,"message":{"mid":"m_2","text":"hi","is_echo":true}}"#);
-    assert!(matches!(echoed.kind, instagram::Kind::Echo(_)));
+    assert!(matches!(&echoed.kind, instagram::Kind::Echo(echo) if echo.app_id.is_none()));
+    let unconveyed = account(r#"{"sender":{"id":"u"},"recipient":{"id":"a"},"timestamp":2,"message":{"mid":"m_4","text":"In blue?","is_unsupported":true}}"#);
+    let instagram::Kind::Unsupported(message) = unconveyed.kind else { panic!() };
+    assert_eq!(message.text.as_deref(), Some("In blue?"), "her words beside what is not conveyed");
+    let by_an_app =
+        account(r#"{"sender":{"id":"a"},"recipient":{"id":"u"},"timestamp":2,"message":{"mid":"m_3","text":"hi","is_echo":true,"app_id":263902037430900}}"#);
+    assert!(matches!(by_an_app.kind, instagram::Kind::Echo(echo) if echo.app_id.as_deref() == Some("263902037430900")), "the app that sent it, named");
     assert_eq!(echoed.chat(), Some(instagram::Recipient::Id("u".into())), "an account's echo's chat is its recipient's");
     let comment = r#"{"object":"instagram","entry":[{"id":"17841","time":1,"changes":[{"field":"comments","value":{"id":"1790","from":{"id":"IGSID","username":"<USERNAME>"},"text":"Bei gani?","media":{"id":"1800","media_product_type":"FEED"}}}]}]}"#;
     let [Ok(commented)] = only(read::<Instagram>(&Proven::new_unchecked(comment.as_bytes()))) else { panic!() };

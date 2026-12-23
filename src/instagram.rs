@@ -73,11 +73,11 @@ pub enum Kind {
     /// A person's message.
     Message(Message),
     /// The account's own message, echoed.
-    Echo(Message),
+    Echo(Echo),
     /// She deleted a message; Meta's terms oblige the app to delete it too.
     Deleted(MessageId<Instagram>),
-    /// She sent media the platform cannot convey.
-    Unsupported(MessageId<Instagram>),
+    /// A person's message whose media the platform cannot convey, with whatever else of it Meta states, such as her words.
+    Unsupported(Message),
     /// She saw the message.
     Seen(MessageId<Instagram>),
     /// She edited a message.
@@ -110,6 +110,16 @@ pub struct Message {
     pub attachments: Vec<Attachment>,
     /// The ad she came from, on her first message after it.
     pub referral: Option<Referral>,
+}
+
+/// The account's own message, echoed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Echo {
+    /// The message.
+    pub message: Message,
+    /// The app that sent it, where Meta names it.
+    pub app_id: Option<String>,
 }
 
 /// What a message answers.
@@ -248,9 +258,6 @@ fn message(text: &str) -> Result<Kind, Fault> {
     if extra.is_deleted {
         return Ok(Kind::Deleted(id));
     }
-    if extra.is_unsupported {
-        return Ok(Kind::Unsupported(id));
-    }
     let reply_to = extra.reply_to.and_then(|r| match (r.mid, r.story) {
         (Some(mid), _) => Some(ReplyTo::Message(mid)),
         (None, Some(story)) => Some(ReplyTo::Story { id: story.id, url: story.url }),
@@ -264,7 +271,11 @@ fn message(text: &str) -> Result<Kind, Fault> {
         attachments: wire.attachments.into_iter().map(messenger::WireAttachment::read).collect::<Result<_, _>>()?,
         referral: wire.referral,
     };
-    Ok(if wire.is_echo { Kind::Echo(message) } else { Kind::Message(message) })
+    Ok(match (wire.is_echo, extra.is_unsupported) {
+        (true, _) => Kind::Echo(Echo { message, app_id: wire.app_id }),
+        (false, true) => Kind::Unsupported(message),
+        (false, false) => Kind::Message(message),
+    })
 }
 
 fn change(account: &str, text: &str) -> Result<Event, Fault> {

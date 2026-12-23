@@ -758,8 +758,8 @@ pub struct Preference {
     pub marketing: Marketing,
     /// Which messages it is of: `marketing_messages`.
     pub category: String,
-    /// When.
-    pub timestamp: Timestamp,
+    /// When; none where what Meta wrote is no instant, so a stop is never lost over its hour.
+    pub timestamp: Option<Timestamp>,
 }
 
 words! {
@@ -998,8 +998,8 @@ struct WirePreference {
     user_id: Option<String>,
     category: String,
     value: Marketing,
-    #[serde(deserialize_with = "read::seconds_as_number")]
-    timestamp: Timestamp,
+    #[serde(default, deserialize_with = "read::seconds_or_none")]
+    timestamp: Option<Timestamp>,
 }
 
 const OBJECT: &str = "whatsapp_business_account";
@@ -1022,6 +1022,9 @@ pub(crate) fn read(body: &[u8]) -> Vec<Result<Event, Unread>> {
                 continue;
             }
         };
+        if entry.changes.is_empty() {
+            out.push(Err(Unread::new(Scope::Entry, Some(&entry.id), raw_entry, Fault::Kind("entry of no change".into()))));
+        }
         for raw_change in entry.changes {
             read_change(&entry.id, raw_change, &mut out);
         }
@@ -1042,6 +1045,7 @@ fn read_change(account: &str, raw: &RawValue, out: &mut Vec<Result<Event, Unread
         Ok(value) => value,
         Err(e) => return out.push(Err(unread(Fault::Shape(e.to_string())))),
     };
+    let before = out.len();
     let names: BTreeMap<&str, &WireContact> =
         value.contacts.iter().flat_map(|c| [c.wa_id.as_deref(), c.user_id.as_deref()].into_iter().flatten().map(move |id| (id, c))).collect();
     let event = |kind| Event { account: account.to_owned(), number: value.metadata.clone(), kind };
@@ -1062,6 +1066,9 @@ fn read_change(account: &str, raw: &RawValue, out: &mut Vec<Result<Event, Unread
     }
     for raw in &value.user_preferences {
         out.push(each(raw, &|text| preference(text, &names).map(Kind::Preference)));
+    }
+    if out.len() == before {
+        out.push(Err(unread(Fault::Kind(format!("change on the `{}` field with no event of it", change.field)))));
     }
 }
 
@@ -1085,8 +1092,10 @@ fn user(number: Option<String>, user_id: Option<String>, parent: Option<String>,
 
 fn message(text: &str, names: &BTreeMap<&str, &WireContact>) -> Result<Message, Fault> {
     let wire: WireMessage = serde_json::from_str(text).map_err(shape)?;
-    let sender = user(wire.from, wire.from_user_id, wire.from_parent_user_id, names)?;
     let said = content(text, &wire.kind)?;
+    // A change of her id with no number shared names her by the earlier id alone.
+    let earlier = if let Content::System(change) = &said { change.previous_user_id.clone() } else { None };
+    let sender = user(wire.from, wire.from_user_id.or(earlier), wire.from_parent_user_id, names)?;
     let context = wire.context.map(|c| Context {
         replied_to: c.id,
         forwarded: if c.frequently_forwarded {

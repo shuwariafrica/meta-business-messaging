@@ -752,6 +752,9 @@ pub(crate) fn entries<E>(entry: &[&RawValue], out: &mut Read<E>, event: OnEvent<
                 continue;
             }
         };
+        if parsed.messaging.is_empty() && parsed.standby.is_empty() && parsed.changes.is_empty() {
+            out.push(Err(Unread::new(Scope::Entry, Some(&parsed.id), raw_entry, Fault::Kind("entry of no event".into()))));
+        }
         for raw in &parsed.messaging {
             event(&parsed.id, false, raw, out);
         }

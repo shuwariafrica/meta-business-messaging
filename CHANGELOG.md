@@ -30,6 +30,7 @@ proved it, a batch reads part by part, and every send is a value. Code written a
   Instagram account it is `Event::chat()`, a private reply for a comment.
 - Whom a message is to. `whatsapp::Echo::to` is a `User`: her business-scoped id, and her number
   where Meta shows it. A contact that leaves out its profile, or the profile its name, is read.
+  `whatsapp::Preference::timestamp` is none where what Meta wrote is no instant.
 - What is read besides. WhatsApp also reads group messages, Flow replies, unsupported messages,
   errors on no message and a user's identity key hash. A Page's events now include reactions,
   postbacks, opt-ins, the handover protocol and standby events, policy notices and feedback, and an
