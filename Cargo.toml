@@ -1,9 +1,9 @@
 [package]
 name = "meta-business-messaging"
-description = "Meta's messaging platforms as one protocol: proven webhooks, the subscription handshake, each channel's payloads, and the send bodies"
+description = "Meta's business messaging protocol for WhatsApp, Messenger and Instagram: proven webhooks, the subscription handshake, each channel's events, and the send bodies"
 edition = "2024"
-rust-version = "1.100.0"
-version = "0.1.0-alpha.1"
+rust-version = "1.87"
+version = "0.1.0-alpha.2"
 license = "Apache-2.0"
 repository = "https://github.com/shuwariafrica/meta-business-messaging"
 readme = "README.md"
@@ -14,9 +14,13 @@ publish = ["crates-io"]
 include = ["/src/**/*.rs", "/README.md", "/CHANGELOG.md", "/LICENSE", "/Cargo.toml", "/Cargo.lock"]
 
 [dependencies]
+# Not named in code: it holds the HMAC tag comparison digest makes to 0.4.4 or later, past
+# RUSTSEC-2026-0385, which a resolution by Rust version below 1.87 would otherwise take as 0.4.2
+# under digest's "^0.4". It goes once digest requires 0.4.4 or later.
+ctutils = "0.4.4"
 hmac = "0.13.0"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
 sha2 = "0.11.0"
 [lints.rust]
 future_incompatible = { level = "deny", priority = -1 }
@@ -27,6 +31,7 @@ unreachable_pub = "deny"
 unsafe_op_in_unsafe_fn = "deny"
 elided_lifetimes_in_paths = "deny"
 trivial_casts = "deny"
+missing_docs = "deny"
 
 [lints.clippy]
 all = { level = "deny", priority = -1 }
@@ -42,9 +47,6 @@ unimplemented = "deny"
 # Transitive crates choose their own versions; the lint fires on dependencies this workspace does not select.
 multiple_crate_versions = "allow"
 
-[lints.cargo]
-unused_dependencies = "deny"
-
 # Test and development builds keep file and line in a backtrace and drop the rest of the debug information.
 [profile.dev]
 debug = "line-tables-only"
@@ -52,3 +54,8 @@ debug = "line-tables-only"
 # Dependencies are built once and cached, and the tests' time is in hashing, signing and serialisation that are dependencies' code.
 [profile.dev.package."*"]
 opt-level = 3
+
+# A program of its own, which reports what reading costs an event and fails over its bound.
+[[bench]]
+name = "read_cost"
+harness = false

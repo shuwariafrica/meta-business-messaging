@@ -1,0 +1,10 @@
+{
+  "messaging_product": "whatsapp",
+  "recipient_type": "individual",
+  "to": "+16505551234",
+  "type": "image",
+  "image": {
+    "id" : "1479537139650973",
+    "caption": "The best succulent ever?"
+  }
+}

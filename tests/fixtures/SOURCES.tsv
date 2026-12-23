@@ -1,0 +1,44 @@
+# Each fixture, and the page of Meta's it is copied from verbatim: the page's Markdown at that URL, as
+# fetched on 1 November 2026, and the lines the example spans in it.
+wa-send-text.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages.md lines 54-63
+wa-send-location.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/location-messages.md lines 16-27
+wa-send-reaction.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/reaction-messages.md lines 20-29
+wa-send-buttons.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/interactive-reply-buttons-messages.md lines 71-109
+wa-send-list.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/interactive-list-messages.md lines 88-141
+wa-send-image.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/image-messages.md lines 59-68
+wa-send-document.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/document-messages.md lines 68-78
+wa-send-template-named.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/overview.md lines 99-127
+wa-in-text.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/text.md lines 127-165
+wa-in-image.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/image.md lines 120-162
+wa-in-audio.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/audio.md lines 110-152
+wa-in-sticker.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/sticker.md lines 110-152
+wa-in-location.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/location.md lines 110-152
+wa-in-contacts.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/contacts.md lines 172-226
+wa-in-list-reply.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/interactive.md lines 126-173
+wa-in-button-reply.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/interactive.md lines 179-225
+wa-in-product.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/interactive.md lines 231-278
+wa-in-button.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/button.md lines 82-125
+wa-in-order.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/order.md lines 90-143
+wa-in-reaction.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/reaction.md lines 81-120
+wa-in-reaction-removed.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/reaction.md lines 126-164
+wa-in-system.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/system.md lines 87-123
+wa-in-system-id.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/system.md the example of a changed user id
+wa-in-edit.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/edit.md lines 95-146
+wa-in-revoke.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/revoke.md lines 76-114
+wa-in-unsupported.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/unsupported.md lines 92-140
+wa-in-errors.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/errors.md lines 64-94
+wa-in-status-sent.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/status.md lines 123-163
+wa-in-status-failed.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/status.md lines 202-240
+wa-in-echo-text.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/smb_message_echoes.md lines 73-104
+wa-in-preference.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/user_preferences.md lines 85-122
+msgr-ev-text.json	https://developers.facebook.com/documentation/business-messaging/messenger-platform/webhooks/webhook-events/messages.md lines 49-61
+msgr-ev-ad.json	https://developers.facebook.com/documentation/business-messaging/messenger-platform/webhooks/webhook-events/messages.md lines 341-367
+msgr-env-commands.json	https://developers.facebook.com/documentation/business-messaging/messenger-platform/webhooks/webhook-events/messages.md lines 375-403
+msgr-ev-echo.json	https://developers.facebook.com/documentation/business-messaging/messenger-platform/webhooks/webhook-events/message-echoes.md lines 114-129
+msgr-ev-echo-image.json	https://developers.facebook.com/documentation/business-messaging/messenger-platform/webhooks/webhook-events/message-echoes.md lines 145-167
+msgr-ev-pass.json	https://developers.facebook.com/documentation/business-messaging/messenger-platform/webhooks/webhook-events/messaging_handovers.md lines 48-62
+ig-env-message.json	https://developers.facebook.com/documentation/business-messaging/instagram-messaging/webhooks.md lines 137-160
+wa-in-flow.json	the Flow response message of WhatsApp's page "Flows Webhooks", saved on 21 November 2026, set in wa-in-button-reply.json's envelope; the page's placeholders <USER_ACCOUNT_NUMBER>, <BSUID>, <MESSAGE_ID>, <FLOW_TOKEN> and <MESSAGE_SEND_TIMESTAMP> given values
+wa-send-contacts.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/contacts-messages.md lines 131-204
+wa-send-cta-url.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/interactive-cta-url-messages.md lines 95-122
+wa-send-location-request.json	https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/location-request-messages.md lines 18-32

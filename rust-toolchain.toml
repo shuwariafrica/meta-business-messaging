@@ -1,4 +1,5 @@
-# The release the project is verified on, which the manifest's rust-version states too.
+# The release the project is verified on. The manifest's rust-version is the lowest release that builds
+# the library.
 [toolchain]
 channel = "1.100.0"
 components = ["rustfmt", "clippy"]
