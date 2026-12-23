@@ -5,11 +5,11 @@ after the `v`: the tag v0.1.0 is "## 0.1.0". The release takes the section's tex
 "## " heading, as its notes; a tag with no section of its own is released with notes that say
 so. -->
 
-## 0.1.0
+## 0.1.0-alpha.2
 
-The interface the alpha said would change, now settled: a body is read only once its signature has
-proved it, a batch reads part by part, and every send is a value. Code written against the alpha
-moves as follows.
+The interface 0.1.0-alpha.1 said would change, now settled: a body is read only once its signature has
+proved it, a batch reads part by part, and every send is a value. Code written against
+0.1.0-alpha.1 moves as follows.
 
 - The proof. `signature::verify(secret, header, body, Form)` becomes
   `AppSecret::new(secret)?.verify(Some(header), body)`, which returns the `Proven` body the readers
@@ -53,8 +53,10 @@ moves as follows.
 - `Reason` and `reason` are at the crate root, with `TokenRefused` and `IdentityChanged` added.
   Every enum of events, errors, sends and Meta's word sets, and every event struct, is
   `#[non_exhaustive]`, so a later version adds to them without breaking a caller.
-- The library builds on Rust 1.87, where the alpha needed 1.100. It requires `ctutils` 0.4.4,
+- The library builds on Rust 1.87, where 0.1.0-alpha.1 needed 1.100. It requires `ctutils` 0.4.4,
   clear of RUSTSEC-2026-0385 in the comparison that checks a signature, which needs Rust 1.87.
+- It requires `serde_json` 1.0.157, clear of RUSTSEC-2026-0650: a body nested deep enough could end
+  the program that read it.
 
 ## 0.1.0-alpha.1
 
