@@ -97,8 +97,34 @@ fn every_whatsapp_example_of_meta_reads_as_its_kind() {
     assert_eq!((failed.state.clone(), failed.errors[0].code), (whatsapp::State::Failed, 131_049));
     let whatsapp::Kind::Echo(echo) = one_wa("wa-in-echo-text").kind else { panic!() };
     assert!(matches!(echo.content, Content::Text(_)));
+    assert_eq!((echo.to.number(), echo.to.user_id()), (Some("16505551234"), None));
     let whatsapp::Kind::Preference(preference) = one_wa("wa-in-preference").kind else { panic!() };
     assert_eq!((preference.marketing.clone(), preference.user.user_id()), (whatsapp::Marketing::Resume, Some("US.13491208655302741918")));
+}
+
+// A message the business sent from the app names its recipient by the ids
+// https://developers.facebook.com/documentation/business-messaging/whatsapp/business-scoped-user-ids states, under
+// "smb_message_echoes webhooks": the profile is there for a user with a username, with no name, and the number is left out
+// where Meta does not show it.
+#[test]
+fn a_message_sent_from_the_app_names_whom_it_is_to_by_metas_id_with_or_without_her_number_or_a_profile() {
+    let to = |echo: &str, contact: &str| {
+        let body = fixture("wa-in-echo-text")
+            .replace(r#""to": "16505551234","#, echo)
+            .replace(r#""message_echoes": ["#, &format!(r#""contacts": [{contact}], "message_echoes": ["#));
+        let [Ok(event)] = only(wa(&body)) else { panic!("{body}") };
+        let whatsapp::Kind::Echo(echo) = event.kind else { panic!() };
+        echo.to
+    };
+    let id = "US.13491208655302741918";
+    let stated = r#""to": "+16505551234", "to_user_id": "US.13491208655302741918","#;
+    let both = to(stated, r#"{"wa_id": "16505551234", "user_id": "US.13491208655302741918"}"#);
+    assert_eq!((both.number(), both.user_id(), both.name(), both.username()), (Some("+16505551234"), Some(id), None, None));
+    let unshown = to(r#""to_user_id": "US.13491208655302741918","#, r#"{"profile": {"username": "sheena"}, "user_id": "US.13491208655302741918"}"#);
+    assert_eq!((unshown.number(), unshown.user_id(), unshown.name(), unshown.username()), (None, Some(id), None, Some("sheena")));
+    assert_eq!(unshown.recipient(), whatsapp::Recipient::User(id.into()));
+    let beside = to(r#""to": "+16505551234","#, r#"{"wa_id": "16505551234", "user_id": "US.13491208655302741918"}"#);
+    assert_eq!(beside.user_id(), Some(id), "the id the contact beside it gives that number");
 }
 
 #[test]

@@ -46,7 +46,6 @@ pub struct Number {
 /// What a WhatsApp event says.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
-#[expect(clippy::large_enum_variant, reason = "a message, the common event, is the largest: boxing it would allocate once more per message")]
 pub enum Kind {
     /// A message from a user, or a notice about her.
     Message(Message),
@@ -740,8 +739,9 @@ words! {
 pub struct Echo {
     /// Its `wamid`.
     pub id: MessageId<WhatsApp>,
-    /// The number it went to, as the business entered it.
-    pub to: String,
+    /// Whom it went to: her number as the business entered it, where Meta shows it, and her business-scoped id. Her name is
+    /// not stated beside it, and her username only where she has one.
+    pub to: User,
     /// When.
     pub timestamp: Timestamp,
     /// What it says.
@@ -966,7 +966,9 @@ struct WireContext {
 
 #[derive(Deserialize)]
 struct WireEcho {
-    to: String,
+    to: Option<String>,
+    to_user_id: Option<String>,
+    to_parent_user_id: Option<String>,
     id: MessageId<WhatsApp>,
     #[serde(deserialize_with = "read::seconds_as_text")]
     timestamp: Timestamp,
@@ -1056,7 +1058,7 @@ fn read_change(account: &str, raw: &RawValue, out: &mut Vec<Result<Event, Unread
         out.push(each(raw, &|text| serde_json::from_str::<Error>(text).map(Kind::Error).map_err(shape)));
     }
     for raw in &value.message_echoes {
-        out.push(each(raw, &|text| echo(text).map(Kind::Echo)));
+        out.push(each(raw, &|text| echo(text, &names).map(Kind::Echo)));
     }
     for raw in &value.user_preferences {
         out.push(each(raw, &|text| preference(text, &names).map(Kind::Preference)));
@@ -1072,7 +1074,9 @@ fn user(number: Option<String>, user_id: Option<String>, parent: Option<String>,
     if number.is_none() && user_id.is_none() {
         return Err(Fault::Shape("a user with neither a number nor a business-scoped id".into()));
     }
-    let contact = [number.as_deref(), user_id.as_deref()].into_iter().flatten().find_map(|id| names.get(id));
+    // A contact's `wa_id` is written with no `+`, which a number beside it may carry.
+    let contact = [number.as_deref().map(|n| n.trim_start_matches('+')), user_id.as_deref()].into_iter().flatten().find_map(|id| names.get(id));
+    let user_id = user_id.or_else(|| contact.and_then(|c| c.user_id.clone()));
     let profile = contact.and_then(|c| c.profile.as_ref());
     let parent = parent.or_else(|| contact.and_then(|c| c.parent_user_id.clone()));
     let identity = contact.and_then(|c| c.identity_key_hash.clone());
@@ -1210,9 +1214,10 @@ fn status(text: &str) -> Result<Status, Fault> {
     })
 }
 
-fn echo(text: &str) -> Result<Echo, Fault> {
+fn echo(text: &str, names: &BTreeMap<&str, &WireContact>) -> Result<Echo, Fault> {
     let w: WireEcho = serde_json::from_str(text).map_err(shape)?;
-    Ok(Echo { id: w.id, to: w.to, timestamp: w.timestamp, content: content(text, &w.kind)? })
+    let to = user(w.to, w.to_user_id, w.to_parent_user_id, names)?;
+    Ok(Echo { id: w.id, to, timestamp: w.timestamp, content: content(text, &w.kind)? })
 }
 
 fn preference(text: &str, names: &BTreeMap<&str, &WireContact>) -> Result<Preference, Fault> {

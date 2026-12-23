@@ -28,6 +28,8 @@ moves as follows.
 - Where an answer goes. `whatsapp::Message::chat()` is the chat the user wrote in, the group where
   the message was written in one, and `User::recipient()` is the user alone; on a Page and an
   Instagram account it is `Event::chat()`, a private reply for a comment.
+- Whom a message is to. `whatsapp::Echo::to` is a `User`: her business-scoped id, and her number
+  where Meta shows it. A contact that leaves out its profile, or the profile its name, is read.
 - What is read besides. WhatsApp also reads group messages, Flow replies, unsupported messages,
   errors on no message and a user's identity key hash. A Page's events now include reactions,
   postbacks, opt-ins, the handover protocol and standby events, policy notices and feedback, and an
